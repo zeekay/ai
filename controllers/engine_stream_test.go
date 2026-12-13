@@ -221,10 +221,10 @@ func TestStreamCancelledMidAnswerCancelsUpstreamAndNeverFallsBack(t *testing.T) 
 	}))
 	t.Cleanup(primary.Close)
 
-	before := runtime.NumGoroutine()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	c, engineCalls := streamWith(t, ctx, primary.URL)
+	before := runtime.NumGoroutine() // servers are up; only the request's own goroutines follow
 
 	drained := make(chan string, 1)
 	go func() { drained <- drain(t, c) }()
@@ -257,6 +257,7 @@ func TestStreamCancelledMidAnswerCancelsUpstreamAndNeverFallsBack(t *testing.T) 
 		t.Errorf("primary received %d calls, want 1", got)
 	}
 	primary.CloseClientConnections()
+	http.DefaultTransport.(*http.Transport).CloseIdleConnections()
 	deadline := time.Now().Add(5 * time.Second)
 	for runtime.NumGoroutine() > before && time.Now().Before(deadline) {
 		time.Sleep(50 * time.Millisecond)
